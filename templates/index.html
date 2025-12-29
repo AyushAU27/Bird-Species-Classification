@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Bird Classifier — Fresh Green UI</title>
+  <meta name="description" content="Upload/take a photo, classify bird species and show accuracy with a fresh green UX" />
+  <style>
+    :root{
+      --bg:#07160b;
+      --panel:#0b2414;
+      --muted:#9fbfa8;
+      --accent:#34d399; /* green */
+      --accent-2:#10b981;
+      --glass:rgba(255,255,255,0.03);
+      --radius:14px;
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;background:radial-gradient(800px 400px at 10% 10%, rgba(16,185,129,0.06), transparent), linear-gradient(180deg,var(--bg) 0%, #081814 100%);color:#eafff5}
+    a{color:inherit}
+
+    .wrap{max-width:900px;margin:36px auto;padding:22px}
+    header{display:flex;align-items:center;gap:14px}
+    .logo{width:56px;height:56px;border-radius:12px;background:linear-gradient(135deg,var(--accent),var(--accent-2));display:flex;align-items:center;justify-content:center;font-weight:800;color:#042;box-shadow:0 8px 30px rgba(2,8,6,0.6)}
+    h1{margin:0;font-size:20px}
+    p.lead{margin:2px 0 0 0;color:var(--muted);font-size:13px}
+
+    .card{margin-top:18px;background:linear-gradient(180deg,rgba(255,255,255,0.02),transparent);border-radius:var(--radius);padding:18px;border:1px solid var(--glass);box-shadow:0 8px 30px rgba(2,8,6,0.5)}
+
+    .grid{display:grid;grid-template-columns:300px 1fr;gap:18px}
+
+    /* left column */
+    .dropzone{border-radius:12px;padding:12px;background:linear-gradient(180deg,rgba(255,255,255,0.01),transparent);border:1px dashed rgba(255,255,255,0.03);display:flex;flex-direction:column;align-items:center;gap:12px;min-height:340px}
+    .preview{width:260px;height:260px;border-radius:10px;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));display:flex;align-items:center;justify-content:center;overflow:hidden;border:1px solid rgba(255,255,255,0.02)}
+    .preview img{width:100%;height:100%;object-fit:cover}
+    .hint{font-size:13px;color:var(--muted);text-align:center}
+
+    .controls{display:flex;gap:10px}
+    .btn{padding:10px 14px;border-radius:10px;border:0;font-weight:700;cursor:pointer}
+    .btn-primary{background:linear-gradient(90deg,var(--accent),var(--accent-2));color:#042}
+    .btn-ghost{background:transparent;border:1px solid rgba(255,255,255,0.04);color:var(--muted)}
+
+    /* right column */
+    .meta{display:flex;flex-direction:column;gap:12px}
+    .result-card{padding:12px;border-radius:12px;background:linear-gradient(180deg,rgba(255,255,255,0.01),transparent);border:1px solid rgba(255,255,255,0.02)}
+    .top-label{display:flex;align-items:center;justify-content:space-between}
+    .label-name{font-size:20px;font-weight:800}
+    .conf-badge{background:rgba(255,255,255,0.04);padding:6px 10px;border-radius:999px;font-weight:700}
+
+    .bar-wrap{margin-top:10px}
+    .bar{height:12px;background:rgba(255,255,255,0.04);border-radius:8px;overflow:hidden;margin-top:8px}
+    .bar > i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent-2), #12b981);border-radius:8px;transition:width .8s cubic-bezier(.2,.9,.2,1)}
+
+    .list{display:flex;flex-direction:column;gap:8px}
+    .item{display:flex;align-items:center;gap:10px;justify-content:space-between}
+    .item .left{display:flex;gap:10px;align-items:center}
+    .avatar{width:40px;height:40px;border-radius:8px;background:rgba(255,255,255,0.02);display:flex;align-items:center;justify-content:center;font-weight:700;color:var(--muted);overflow:hidden}
+    .item .text{font-size:14px}
+    .confidence{font-size:13px;color:var(--muted)}
+
+    .small{font-size:13px;color:var(--muted)}
+
+    /* spinner */
+    .spinner{width:36px;height:36px;border-radius:50%;border:4px solid rgba(255,255,255,0.06);border-top-color:var(--accent);animation:spin 1s linear infinite}
+    @keyframes spin{to{transform:rotate(360deg)}}
+
+    @media(max-width:880px){.grid{grid-template-columns:1fr}.preview{width:100%;height:320px}.dropzone{min-height:420px}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="logo">B</div>
+      <div>
+        <h1>Bird Classifier</h1>
+        <p class="lead">Fresh green UI — snap or upload a bird photo and see an elegant confidence visualization.</p>
+      </div>
+    </header>
+
+    <div class="card">
+      <div class="grid">
+        <div class="dropzone" id="dropzone">
+          <div class="preview" id="preview">No image
+            <!-- image appears here -->
+          </div>
+
+          <div class="hint">Drag & drop an image here, or use the camera on mobile.</div>
+
+          <div style="display:flex;gap:8px;align-items:center">
+            <label class="btn btn-primary" for="file">Choose Photo</label>
+            <input id="file" type="file" accept="image/*" capture="environment" style="display:none" />
+            <button id="predict" class="btn btn-primary" disabled>Classify</button>
+            <button id="clear" class="btn btn-ghost">Clear</button>
+          </div>
+
+          <div id="status" class="small" style="margin-top:6px"></div>
+        </div>
+
+        <div class="meta">
+          <div class="result-card" id="resultCard">
+            <div class="top-label">
+              <div>
+                <div class="label-name" id="label">—</div>
+                <div class="small">Top prediction</div>
+              </div>
+              <div class="conf-badge" id="conf">—</div>
+            </div>
+
+            <div class="bar-wrap">
+              <div class="small">Confidence</div>
+              <div class="bar" aria-hidden><i id="barFill"></i></div>
+            </div>
+
+            <div style="margin-top:12px">
+              <div class="small">Top candidates</div>
+              <div class="list" id="topList">
+                <!-- top items go here -->
+                <div class="item"><div class="left"><div class="avatar">—</div><div class="text">No prediction yet</div></div><div class="confidence">—</div></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="result-card">
+            <div class="small">How to use</div>
+            <div style="margin-top:8px" class="small">Choose an image or take a photo. This frontend sends a POST to <code>/predict</code> and expects JSON: <code>{"label":"name","accuracy":0.83, "top":[{"label":"name","confidence":0.83}]}</code>.</div>
+          </div>
+
+          <div class="result-card">
+            <div class="small">Model notes</div>
+            <div class="small" style="margin-top:6px">Best results for single clear bird photos. Accuracy shown is model confidence for the label.</div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const fileInput = document.getElementById('file');
+    const dropzone = document.getElementById('dropzone');
+    const preview = document.getElementById('preview');
+    const predictBtn = document.getElementById('predict');
+    const clearBtn = document.getElementById('clear');
+    const status = document.getElementById('status');
+    const labelEl = document.getElementById('label');
+    const confEl = document.getElementById('conf');
+    const barFill = document.getElementById('barFill');
+    const topList = document.getElementById('topList');
+
+    let selectedFile = null;
+
+    // helper to create image preview
+    function showPreview(file){
+      const url = URL.createObjectURL(file);
+      preview.innerHTML = '';
+      const img = document.createElement('img'); img.src = url; img.alt = 'preview';
+      preview.appendChild(img);
+      predictBtn.disabled = false;
+      status.textContent = '';
+    }
+
+    fileInput.addEventListener('change', e => {
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      selectedFile = f; showPreview(f);
+    });
+
+    // drag & drop
+    dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.style.borderColor = 'rgba(52,211,153,0.9)'; });
+    dropzone.addEventListener('dragleave', e => { dropzone.style.borderColor = ''; });
+    dropzone.addEventListener('drop', e => {
+      e.preventDefault(); dropzone.style.borderColor = '';
+      const f = e.dataTransfer.files && e.dataTransfer.files[0];
+      if (!f) return;
+      selectedFile = f; showPreview(f);
+    });
+
+    clearBtn.addEventListener('click', () => { selectedFile = null; preview.innerHTML = 'No image'; predictBtn.disabled = true; resetResults(); });
+
+    function resetResults(){
+      labelEl.textContent = '—'; confEl.textContent = '—'; barFill.style.width = '0%'; topList.innerHTML = '<div class="item"><div class="left"><div class="avatar">—</div><div class="text">No prediction yet</div></div><div class="confidence">—</div></div>';
+    }
+
+    async function predict(){
+      if (!selectedFile) return;
+      predictBtn.disabled = true;
+      status.innerHTML = '<div style="display:flex;gap:8px;align-items:center"><div class="spinner" aria-hidden></div> Classifying...</div>';
+
+      const form = new FormData(); form.append('image', selectedFile);
+
+      try{
+        const res = await fetch('/predict', { method: 'POST', body: form });
+        if (!res.ok) throw new Error('Server returned ' + res.status);
+        const data = await res.json();
+
+        // Accept either {label, accuracy, top:[]} or {label, accuracy} or array
+        const top = data.top && Array.isArray(data.top) ? data.top : (Array.isArray(data) ? data : [{label: data.label || data[0]?.label || 'Unknown', confidence: (data.accuracy ?? data[0]?.confidence ?? data[0]?.score) || 0}]);
+
+        const main = top[0] || {label: data.label || 'Unknown', confidence: data.accuracy ?? 0};
+
+        labelEl.textContent = main.label || 'Unknown';
+        const confVal = Math.round((main.confidence ?? data.accuracy ?? 0) * 100);
+        confEl.textContent = confVal + '%';
+        barFill.style.width = confVal + '%';
+
+        // populate top list (max 5)
+        topList.innerHTML = '';
+        (top.slice(0,5)).forEach((t, idx) => {
+          const li = document.createElement('div'); li.className = 'item';
+          const left = document.createElement('div'); left.className = 'left';
+          const av = document.createElement('div'); av.className = 'avatar'; av.textContent = String(idx+1);
+          const txt = document.createElement('div'); txt.className = 'text'; txt.textContent = t.label || 'Unknown';
+          left.appendChild(av); left.appendChild(txt);
+          const conf = document.createElement('div'); conf.className = 'confidence'; conf.textContent = Math.round((t.confidence ?? t.accuracy ?? 0)*100) + '%';
+          li.appendChild(left); li.appendChild(conf);
+          topList.appendChild(li);
+        });
+
+        status.textContent = 'Done';
+
+      }catch(err){
+        console.error(err);
+        status.textContent = 'Error: ' + (err.message || 'prediction failed');
+        resetResults();
+      } finally { predictBtn.disabled = false; }
+    }
+
+    predictBtn.addEventListener('click', predict);
+
+    // init
+    resetResults();
+  </script>
+</body>
+</html>
